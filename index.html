@@ -243,6 +243,7 @@
   </div>
 </main>
 
+<script src="/owner-copy.js"></script>
 <script>
 /** API keys are NOT stored in the browser anymore.
  *  Requests go through serverless proxies (/api/serper and /api/batchdata)
@@ -492,6 +493,7 @@ const drawerAutoOwners=$("#drawerAutoOwners");
 const leadMeta = new Map();
 const searchResults = new Map(); // Store results per leadKey: { items, status, progress, sellerPrefixes }
 let drawerLeadKey = null;
+let drawerSellerMask = "";
 let drawerSelectedNum=50;
 
 choiceBar(drawerNumChoices, drawerSelectedNum, n=>{
@@ -676,6 +678,7 @@ function loadSearchResults(leadKey) {
   }
 
   const { items, sellerPrefixes, topN, status } = searchState;
+  const sellerMask = drawerSellerMask;
   resultsBody.innerHTML = "";
   statusEl.textContent = status || `Found ${items.length} result(s).`;
 
@@ -701,12 +704,12 @@ function loadSearchResults(leadKey) {
     // Check if owners are already loaded for this address
     const ownerData = searchState.owners && searchState.owners.get(address);
     if(ownerData) {
-      actions.appendChild(renderResultOwners(ownerData, sellerPrefixes || []));
+      actions.appendChild(renderResultOwners(ownerData, sellerPrefixes || [], sellerMask));
     } else {
       // Always show "Find owner" button for each row
     const findBtn=el("button",{class:"finder", text:"Find owner"});
       findBtn.addEventListener("click", async ()=>{
-        await replaceWithOwners(actions, findBtn, address, sellerPrefixes || [], leadKey);
+        await replaceWithOwners(actions, findBtn, address, sellerPrefixes || [], leadKey, sellerMask);
       });
     actions.appendChild(findBtn);
     }
@@ -776,7 +779,7 @@ async function fetchOwnersForResults(leadKey, items, topN, sellerPrefixes) {
           if(actionsDiv) {
             const findBtn = actionsDiv.querySelector(".finder");
             if(findBtn) {
-              actionsDiv.replaceChild(renderResultOwners(owners, sellerPrefixes || []), findBtn);
+              actionsDiv.replaceChild(renderResultOwners(owners, sellerPrefixes || [], drawerSellerMask), findBtn);
             }
           }
         }
@@ -805,7 +808,7 @@ async function fetchOwnersForResults(leadKey, items, topN, sellerPrefixes) {
   }
 }
 
-async function replaceWithOwners(actionsContainer, buttonEl, address, sellerPrefixes=[], leadKey=null){
+async function replaceWithOwners(actionsContainer, buttonEl, address, sellerPrefixes, leadKey, sellerMask){
   const comps=parseTitleComponents(address);
   if(!comps){
     const err=el("span",{class:"error", text:"Could not parse address"});
@@ -834,7 +837,7 @@ async function replaceWithOwners(actionsContainer, buttonEl, address, sellerPref
 
     let view;
     if(owners.length){
-      view = renderResultOwners(owners, sellerPrefixes);
+      view = renderResultOwners(owners, sellerPrefixes, sellerMask);
     }else{
       view=el("span",{class:"muted", text:"No owners found"});
     }
@@ -865,10 +868,10 @@ function resultCopyButton(label, value){
   return button;
 }
 
-function renderResultOwners(owners, sellerPrefixes){
+function renderResultOwners(owners, sellerPrefixes, sellerMask){
   const container = el("div", {class:"owners-inline"});
   if (owners.length) {
-    const copy = resultCopyButton("Copy owner", owners.join(" / "));
+    const copy = resultCopyButton("Copy owner", window.formatResultOwnerCopy(sellerMask, owners));
     copy.classList.add("copy-recorded-owner");
     container.appendChild(copy);
   }
@@ -1190,6 +1193,7 @@ function renderLeadList(leads){
 
       // Set up drawer state for this lead (even if drawer isn't open)
       drawerLeadKey = leadKey;
+      drawerSellerMask = L.seller || "";
       inputArea.value = `${L.address}\t${L.city}\t${L.state}\t${L.zipcode}`;
 
       // Use per-lead values
@@ -1228,6 +1232,7 @@ function renderLeadList(leads){
 
     open.addEventListener("click", ()=>{
       drawerLeadKey = leadKey;
+      drawerSellerMask = L.seller || "";
       inputArea.value = `${L.address}\t${L.city}\t${L.state}\t${L.zipcode}`;
 
       // Sync drawer controls with per-lead settings
