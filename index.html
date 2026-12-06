@@ -58,6 +58,8 @@
   #leadBody .addr{white-space:nowrap}
   #leadBody .addr .word-wrapper{white-space:normal}
   .actions{display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end}
+  .copy-recorded-owner{margin-right:6px}
+  .actions:has(button[data-lmt-copy-owner]) .copy-recorded-owner{display:none}
   .pill{display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border:1px solid var(--border); border-radius:999px;
     background:#fff; color:#111; text-decoration:none; font-weight:700}
   .pill:hover{background:#f5f5f5}
@@ -693,36 +695,13 @@ function loadSearchResults(leadKey) {
     const tdB=el("td");
     const actions=el("div",{class:"actions"});
 
-    // Copy button
-    const copyBtn=el("button",{class:"btn", text:"Copy"});
-    copyBtn.addEventListener("click", ()=>{
-      navigator.clipboard.writeText(address).then(()=>{
-        const originalText = copyBtn.textContent;
-        copyBtn.textContent = "Copied!";
-        copyBtn.disabled = true;
-        setTimeout(()=>{
-          copyBtn.textContent = originalText;
-          copyBtn.disabled = false;
-        }, 1000);
-      }).catch(err=>{
-        console.error("Failed to copy:", err);
-        copyBtn.textContent = "Error";
-        setTimeout(()=>{ copyBtn.textContent = "Copy"; }, 1000);
-      });
-    });
-    actions.appendChild(copyBtn);
+    actions.appendChild(resultCopyButton("Copy", address));
     actions.appendChild(zillowButton(link));
 
     // Check if owners are already loaded for this address
     const ownerData = searchState.owners && searchState.owners.get(address);
     if(ownerData) {
-      const ownerContainer = el("div", {class:"owners-inline"});
-      ownerData.forEach(owner => {
-        const ownerChip = el("span", {class:"chip badge"});
-        ownerChip.appendChild(renderOwnerWithLength(owner, sellerPrefixes || []));
-        ownerContainer.appendChild(ownerChip);
-      });
-      actions.appendChild(ownerContainer);
+      actions.appendChild(renderResultOwners(ownerData, sellerPrefixes || []));
     } else {
       // Always show "Find owner" button for each row
     const findBtn=el("button",{class:"finder", text:"Find owner"});
@@ -797,13 +776,7 @@ async function fetchOwnersForResults(leadKey, items, topN, sellerPrefixes) {
           if(actionsDiv) {
             const findBtn = actionsDiv.querySelector(".finder");
             if(findBtn) {
-              const ownerContainer = el("div", {class:"owners-inline"});
-              owners.forEach(owner => {
-                const ownerChip = el("span", {class:"chip badge"});
-                ownerChip.appendChild(renderOwnerWithLength(owner, sellerPrefixes || []));
-                ownerContainer.appendChild(ownerChip);
-              });
-              actionsDiv.replaceChild(ownerContainer, findBtn);
+              actionsDiv.replaceChild(renderResultOwners(owners, sellerPrefixes || []), findBtn);
             }
           }
         }
@@ -861,13 +834,7 @@ async function replaceWithOwners(actionsContainer, buttonEl, address, sellerPref
 
     let view;
     if(owners.length){
-      const ownerContainer = el("div", {class:"owners-inline"});
-      owners.forEach(owner => {
-        const ownerChip = el("span", {class:"chip badge"});
-        ownerChip.appendChild(renderOwnerWithLength(owner, sellerPrefixes));
-        ownerContainer.appendChild(ownerChip);
-      });
-      view = ownerContainer;
+      view = renderResultOwners(owners, sellerPrefixes);
     }else{
       view=el("span",{class:"muted", text:"No owners found"});
     }
@@ -877,6 +844,40 @@ async function replaceWithOwners(actionsContainer, buttonEl, address, sellerPref
     const err=el("span",{class:"error", text:"Owner lookup failed"});
     actionsContainer.replaceChild(err, buttonEl);
   }
+}
+
+function resultCopyButton(label, value){
+  const button = el("button", {class:"btn", type:"button", text:label});
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      await navigator.clipboard.writeText(value);
+      button.textContent = "Copied!";
+    } catch (error) {
+      console.error("Failed to copy:", error);
+      button.textContent = "Error";
+    }
+    setTimeout(() => {
+      button.textContent = label;
+      button.disabled = false;
+    }, 1000);
+  });
+  return button;
+}
+
+function renderResultOwners(owners, sellerPrefixes){
+  const container = el("div", {class:"owners-inline"});
+  if (owners.length) {
+    const copy = resultCopyButton("Copy owner", owners.join(" / "));
+    copy.classList.add("copy-recorded-owner");
+    container.appendChild(copy);
+  }
+  owners.forEach(owner => {
+    const chip = el("span", {class:"chip badge"});
+    chip.appendChild(renderOwnerWithLength(owner, sellerPrefixes));
+    container.appendChild(chip);
+  });
+  return container;
 }
 
 function zillowButton(link){
